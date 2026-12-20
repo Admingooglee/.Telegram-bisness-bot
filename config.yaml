@@ -1,0 +1,10 @@
+# Конфигурация Auction Analyzer Bot
+
+bot:
+  parse_mode: HTML
+
+database:
+  path: auction.db
+
+parsing:
+  currency: EUR
