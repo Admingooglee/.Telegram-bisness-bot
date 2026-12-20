@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AUCTION://ANALYZER</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --g: #00ff66; --dim: #0a5c33; --bg: #000; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body {
+    color: var(--g);
+    font-family: "Courier New", ui-monospace, monospace;
+    min-height: 100vh;
+    -webkit-font-smoothing: none;
+  }
+  #matrix { position: fixed; inset: 0; z-index: 0; opacity: .16; }
+  main { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 16px; }
+  .panel {
+    border: 1px solid var(--g);
+    box-shadow: 0 0 14px rgba(0,255,102,.45), inset 0 0 24px rgba(0,255,102,.06);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: rgba(0,0,0,.55);
+  }
+  h1 { font-size: 16px; margin: 0; letter-spacing: 1px; }
+  .bin { color: var(--dim); font-size: 11px; letter-spacing: 2px; margin-top: 6px; word-break: break-all; }
+  .cursor { display: inline-block; width: 9px; height: 15px; background: var(--g);
+            margin-left: 4px; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .stat { color: var(--dim); font-size: 13px; margin: 10px 2px; }
+  .stat b { color: var(--g); }
+  .item { border-left: 2px solid var(--g); padding: 8px 10px; margin: 8px 0;
+          background: rgba(0,255,102,.04); }
+  .item .t { font-weight: bold; word-break: break-word; }
+  .item .m { font-size: 12px; color: #0f9; margin-top: 4px; word-break: break-word; }
+  .badge { color: #000; background: var(--g); padding: 0 6px; margin-right: 6px; font-weight: bold; }
+  .empty { color: var(--dim); }
+  .err { color: #ff3b3b; }
+  footer { color: var(--dim); font-size: 11px; text-align: center; margin: 18px 0 8px; }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<main>
+  <div class="panel">
+    <h1>AUCTION://ANALYZER<span class="cursor"></span></h1>
+    <div class="bin" id="bin">0110</div>
+  </div>
+
+  <div class="stat">&gt; records: <b id="count">0</b> &nbsp;|&nbsp; market: <b>KLEINANZEIGEN / VINTED / EBAY.DE</b></div>
+
+  <div id="items"><div class="empty">&gt; loading...</div></div>
+
+  <footer>TRAE // auction terminal v1 — auto-refresh 5s</footer>
+</main>
+
+<script>
+  // Telegram Mini App init
+  const tw = window.Telegram && window.Telegram.WebApp;
+  if (tw) { try { tw.ready(); tw.expand(); } catch (e) {} }
+
+  // видалённый binary-шум в шапке
+  const BIN = () => Array.from({length: 64}, () => Math.random() < 0.5 ? "0" : "1").join("");
+  const binEl = document.getElementById("bin");
+  setInterval(() => { binEl.textContent = BIN(); }, 220);
+
+  // матричный дождь
+  const canvas = document.getElementById("matrix");
+  const ctx = canvas.getContext("2d");
+  let cols = 0, drops = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / 14) || 1;
+    drops = new Array(cols).fill(1);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  function rain() {
+    ctx.fillStyle = "rgba(0,0,0,0.09)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#00ff66";
+    ctx.font = "14px monospace";
+    for (let i = 0; i < cols; i++) {
+      ctx.fillText(Math.random() < 0.5 ? "0" : "1", i * 14, drops[i] * 14);
+      if (drops[i] * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+  }
+  setInterval(rain, 55);
+
+  // данные
+  const esc = (s) => (s == null ? "" : String(s)).replace(/[&<>"]/g,
+    (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const fmt = (v) => (v == null ? "—" : v);
+
+  async function load() {
+    const box = document.getElementById("items");
+    try {
+      const res = await fetch("/api/items", { cache: "no-store" });
+      const data = await res.json();
+      document.getElementById("count").textContent = data.items.length;
+      if (!data.items.length) {
+        box.innerHTML = '<div class="empty">&gt; no records. forward an auction post to the bot.</div>';
+        return;
+      }
+      box.innerHTML = data.items.map((it) => `
+        <div class="item">
+          <div class="t"><span class="badge">#${it.id}</span>${esc(it.title)}</div>
+          <div class="m">size=${esc(fmt(it.size))} · cond=${esc(fmt(it.condition))} · start=${fmt(it.start_price)} ${esc(it.currency || "")} · step=${fmt(it.bid_step)}</div>
+        </div>`).join("");
+    } catch (e) {
+      box.innerHTML = '<div class="err">&gt; connection error</div>';
+    }
+  }
+  load();
+  setInterval(load, 5000);
+</script>
+</body>
+</html>

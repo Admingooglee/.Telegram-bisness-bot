@@ -17,6 +17,8 @@ class Settings:
     parse_mode: str
     db_path: str
     currency: str
+    port: int
+    webapp_url: str | None
 
 
 def load_settings() -> Settings:
@@ -32,10 +34,21 @@ def load_settings() -> Settings:
             "BOT_TOKEN не задан. Скопируй .env.example в .env и вставь токен бота."
         )
 
+    # Порт веб-сервера: Railway передаёт $PORT
+    port = int(os.getenv("PORT") or (cfg.get("webapp") or {}).get("port", 8080))
+
+    # Публичный адрес Mini App: берём WEBAPP_URL или авто-домен Railway
+    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    webapp_url = os.getenv("WEBAPP_URL", "").strip() or (
+        f"https://{domain}" if domain else None
+    )
+
     return Settings(
         bot_token=token,
         parse_mode=(cfg.get("bot") or {}).get("parse_mode", "HTML"),
         db_path=os.getenv("DATABASE_PATH")
         or (cfg.get("database") or {}).get("path", "auction.db"),
         currency=(cfg.get("parsing") or {}).get("currency", "EUR"),
+        port=port,
+        webapp_url=webapp_url,
     )

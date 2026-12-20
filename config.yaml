@@ -8,3 +8,6 @@ database:
 
 parsing:
   currency: EUR
+
+webapp:
+  port: 8080
