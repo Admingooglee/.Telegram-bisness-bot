@@ -1,1 +1,3 @@
-# .Telegram-bisness-bot
+# Auction Analyzer Bot
+
+Бот для анализа вещей из Telegram-аукционов и сравнения цен с рынком Германии/Европы.
